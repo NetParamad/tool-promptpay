@@ -195,6 +195,18 @@ type ParsedQr = {
 
 ทางลัดเมื่อสนใจแค่ผลตรวจ ไม่ต้องได้ object เต็ม
 
+### สัญญาของ error
+
+| การเรียก | สัญญา |
+| --- | --- |
+| `generate(input)` | throw `RangeError` เมื่อ input ไม่ถูกต้องตามโดเมน (ข้อความภาษาไทย) |
+| `parse(payload)` / `validate(payload)` | ไม่ throw สำหรับ payload ที่เป็น string ความล้มเหลวรายงานผ่าน `valid: false` และ `errors: string[]` |
+| `encodeTag()` / `encodeTlv()` | throw `TlvError` เมื่อ tag id หรือ declared length ไม่ถูกต้อง |
+
+ข้อความ error เป็นภาษาไทยสำหรับมนุษย์ ห้าม branch ตามข้อความ — ให้ catch `RangeError` / `TlvError` หรือตรวจ `valid` กับ `errors` แทน
+
+จำนวนเงินแบบ string รับ comma ที่จัดกลุ่มถูกต้อง: `'1,250.50'` และ `'1250.50'` ใช้ได้ ส่วน `'1,2,3'`, `'12,34.5'` และการมีช่องว่างในตัวเลขจะถูกปฏิเสธ
+
 ### Helper ระดับล่าง
 
 | Export | หน้าที่ |

@@ -195,6 +195,18 @@ type ParsedQr = {
 
 A shortcut when you only need the result, not the full object.
 
+### Error contract
+
+| Call | Contract |
+| --- | --- |
+| `generate(input)` | Throws `RangeError` for invalid domain input (Thai message). |
+| `parse(payload)` / `validate(payload)` | Never throw for a string payload; failures are reported as `valid: false` plus `errors: string[]`. |
+| `encodeTag()` / `encodeTlv()` | Throw `TlvError` when a tag id or declared length is invalid. |
+
+Error messages are human-readable Thai. Do not branch on message text — catch `RangeError` / `TlvError`, or check `valid` and `errors`.
+
+String amounts also accept properly grouped commas: `'1,250.50'` and `'1250.50'` are valid; `'1,2,3'`, `'12,34.5'`, and spaces inside the number are rejected.
+
 ### Low-level helpers
 
 | Export | Purpose |

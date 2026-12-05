@@ -92,14 +92,21 @@ function formatAmount(amount: AmountInput): string {
     return assertAmountLength(formatted, String(amount))
   }
 
-  const cleaned = amount.trim().replace(/[,\s]/g, '')
-  if (!/^\d+(\.\d{1,2})?$/.test(cleaned) || Number(cleaned) <= 0) {
+  const trimmed = amount.trim()
+  const plain = /^\d+(\.\d{1,2})?$/.test(trimmed)
+  const grouped = /^\d{1,3}(,\d{3})+(\.\d{1,2})?$/.test(trimmed)
+  if (!plain && !grouped) {
     throw new RangeError(
-      `จำนวนเงินไม่ถูกต้อง: "${amount}" (ต้องเป็นตัวเลขมากกว่า 0 และมีทศนิยมไม่เกิน 2 ตำแหน่ง)`,
+      `จำนวนเงินไม่ถูกต้อง: "${amount}" (ต้องเป็นตัวเลขมากกว่า 0, คั่นหลักพันด้วย comma เป็นกลุ่มละ 3 หลัก, ทศนิยมไม่เกิน 2 ตำแหน่ง)`,
     )
   }
 
-  return assertAmountLength(Number(cleaned).toFixed(2), amount)
+  const value = Number(trimmed.replace(/,/g, ''))
+  if (value <= 0) {
+    throw new RangeError(`จำนวนเงินไม่ถูกต้อง: "${amount}" (ต้องมากกว่า 0)`)
+  }
+
+  return assertAmountLength(value.toFixed(2), amount)
 }
 
 /** EMVCo tag 54 รับได้ไม่เกิน 13 ตัวอักษร เช่น `9999999999.99` */

@@ -75,6 +75,12 @@ describe('generate', () => {
     expect(qr.amount).toBe(1250.5)
   })
 
+  it('ปฏิเสธ comma ที่จัดกลุ่มผิด', () => {
+    for (const amount of ['1,2,3', '12,34.5', '1 000', '1,000,00', ',1000', '1,00']) {
+      expect(() => generate({ id: '0812345678', amount })).toThrow(/จำนวนเงิน/)
+    }
+  })
+
   it('เก็บ merchantName และ city', () => {
     const qr = parse(
       generate({ id: '0812345678', merchantName: 'Test Shop', city: 'Bangkok' }),
