@@ -1,7 +1,7 @@
 {
   "name": "tool-promptpay",
   "version": "0.1.3",
-  "description": "สร้างและอ่าน PromptPay QR แบบง่าย — zero dependency, TypeScript",
+  "description": "PromptPay QR — zero-dependency payload library for Thai QR Payment",
   "type": "module",
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",

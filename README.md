@@ -3,7 +3,7 @@
 <h1 align="center">tool-promptpay</h1>
 
 <p align="center">
-  Zero-dependency TypeScript library for building and reading PromptPay / Thai QR Payment payloads.
+  PromptPay QR — a zero-dependency payload library for building and reading Thai QR Payment payloads.
 </p>
 
 <p align="center">

@@ -3,7 +3,7 @@
 <h1 align="center">tool-promptpay</h1>
 
 <p align="center">
-  ไลบรารี TypeScript แบบ zero dependency สำหรับสร้างและอ่าน PromptPay / Thai QR Payment payload
+  PromptPay QR — ไลบรารี payload แบบ zero dependency สำหรับสร้างและอ่าน Thai QR Payment
 </p>
 
 <p align="center">
