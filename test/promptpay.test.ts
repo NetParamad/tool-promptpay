@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { parse as parseWithPromptparse } from 'promptparse'
-import { create, crc16, generate, parse, validate } from '../src/index.js'
+import { create, crc16, encodeTlv, generate, parse, validate, withCrc } from '../src/index.js'
 
 describe('generate', () => {
   it('สร้าง QR แบบระบุยอดและอ่านกลับได้', () => {
@@ -77,12 +77,26 @@ describe('generate', () => {
 
   it('เก็บ merchantName และ city', () => {
     const qr = parse(
-      generate({ id: '0812345678', merchantName: 'ร้านทดสอบ', city: 'Bangkok' }),
+      generate({ id: '0812345678', merchantName: 'Test Shop', city: 'Bangkok' }),
     )
 
     expect(qr.valid).toBe(true)
-    expect(qr.merchantName).toBe('ร้านทดสอบ')
+    expect(qr.merchantName).toBe('Test Shop')
     expect(qr.city).toBe('Bangkok')
+  })
+
+  it('ปฏิเสธ merchantName ที่ไม่ใช่ ASCII', () => {
+    expect(() =>
+      generate({ id: '0812345678', merchantName: 'ร้านทดสอบ' }),
+    ).toThrow(/ASCII/)
+  })
+
+  it('ปฏิเสธจำนวนเงินที่ยาวเกิน tag 54', () => {
+    expect(() => generate({ id: '0812345678', amount: 1e12 })).toThrow(/ขีดจำกัด/)
+    expect(() => generate({ id: '0812345678', amount: '99999999999.99' })).toThrow(
+      /ขีดจำกัด/,
+    )
+    expect(parse(generate({ id: '0812345678', amount: 9999999999.99 })).valid).toBe(true)
   })
 
   it('ปฏิเสธ input ที่ไม่ถูกต้อง', () => {
@@ -137,6 +151,37 @@ describe('parse', () => {
 
     expect(qr.valid).toBe(false)
     expect(qr.type).toBe('unknown')
+  })
+
+  it('ตรวจ tag ซ้ำ', () => {
+    const payload = withCrc(
+      encodeTlv([
+        ['00', '01'],
+        ['01', '11'],
+        ['29', encodeTlv([['00', 'A000000677010111'], ['01', '0066812345678']])],
+        ['53', '764'],
+        ['58', 'TH'],
+        ['58', 'TH'],
+      ]),
+    )
+
+    expect(parse(payload).errors).toContain('tag 58: พบ tag ซ้ำ')
+  })
+
+  it('ตรวจ merchantName ที่ไม่ใช่ ASCII จาก payload ภายนอก', () => {
+    const payload = withCrc(
+      encodeTlv([
+        ['00', '01'],
+        ['01', '11'],
+        ['29', encodeTlv([['00', 'A000000677010111'], ['01', '0066812345678']])],
+        ['53', '764'],
+        ['58', 'TH'],
+        ['59', 'ร้านทดสอบ'],
+      ]),
+    )
+
+    expect(parse(payload).valid).toBe(false)
+    expect(parse(payload).errors.join()).toMatch(/tag 59/)
   })
 })
 

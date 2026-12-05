@@ -89,7 +89,7 @@ function formatAmount(amount: AmountInput): string {
       throw new RangeError(`จำนวนเงินต้องมากกว่า 0: ${amount}`)
     }
 
-    return formatted
+    return assertAmountLength(formatted, String(amount))
   }
 
   const cleaned = amount.trim().replace(/[,\s]/g, '')
@@ -99,7 +99,23 @@ function formatAmount(amount: AmountInput): string {
     )
   }
 
-  return Number(cleaned).toFixed(2)
+  return assertAmountLength(Number(cleaned).toFixed(2), amount)
+}
+
+/** EMVCo tag 54 รับได้ไม่เกิน 13 ตัวอักษร เช่น `9999999999.99` */
+function assertAmountLength(formatted: string, original: string): string {
+  if (formatted.length > 13) {
+    throw new RangeError(`จำนวนเงินเกินขีดจำกัดของ QR (สูงสุด 9,999,999,999.99 บาท): ${original}`)
+  }
+
+  return formatted
+}
+
+/** EMVCo tag 59/60 เป็น `ans` (ASCII) เท่านั้น */
+function assertAscii(label: string, value: string): void {
+  if (!/^[\x20-\x7E]+$/.test(value)) {
+    throw new RangeError(`${label} ต้องเป็นภาษาอังกฤษ/ASCII เท่านั้น: "${value}"`)
+  }
 }
 
 function assertMaxLength(label: string, value: string, max: number): void {
@@ -146,10 +162,12 @@ function buildPromptPay(input: PromptPayInput): string {
   tags.push(['58', 'TH'])
   if (input.merchantName) {
     assertMaxLength('merchantName', input.merchantName, 25)
+    assertAscii('merchantName', input.merchantName)
     tags.push(['59', input.merchantName])
   }
   if (input.city) {
     assertMaxLength('city', input.city, 15)
+    assertAscii('city', input.city)
     tags.push(['60', input.city])
   }
 
@@ -188,10 +206,12 @@ function buildBillPayment(input: BillPaymentInput): string {
   tags.push(['58', 'TH'])
   if (input.merchantName) {
     assertMaxLength('merchantName', input.merchantName, 25)
+    assertAscii('merchantName', input.merchantName)
     tags.push(['59', input.merchantName])
   }
   if (input.city) {
     assertMaxLength('city', input.city, 15)
+    assertAscii('city', input.city)
     tags.push(['60', input.city])
   }
 
@@ -312,6 +332,12 @@ export function parse(payload: string): ParsedQr {
   const errors: string[] = []
   if (map.get('00') !== '01') errors.push('tag 00: payload format ต้องเป็น "01"')
 
+  const seen = new Set<string>()
+  for (const tag of tags) {
+    if (seen.has(tag.id)) errors.push(`tag ${tag.id}: พบ tag ซ้ำ`)
+    seen.add(tag.id)
+  }
+
   if (!verifyCrc(payload)) errors.push('tag 63: CRC ไม่ถูกต้อง')
 
   if (map.get('53') !== '764') errors.push('tag 53: currency ต้องเป็น "764" (THB)')
@@ -330,7 +356,19 @@ export function parse(payload: string): ParsedQr {
     if (!/^\d+(\.\d{1,2})?$/.test(rawAmount) || amount <= 0) {
       errors.push(`tag 54: จำนวนเงินไม่ถูกต้อง "${rawAmount}"`)
       amount = undefined
+    } else if (rawAmount.length > 13) {
+      errors.push(`tag 54: จำนวนเงินยาวเกิน 13 ตัวอักษร "${rawAmount}"`)
+      amount = undefined
     }
+  }
+
+  const merchantName = map.get('59')
+  const city = map.get('60')
+  if (merchantName !== undefined && !/^[\x20-\x7E]+$/.test(merchantName)) {
+    errors.push(`tag 59: merchantName ต้องเป็นภาษาอังกฤษ/ASCII เท่านั้น "${merchantName}"`)
+  }
+  if (city !== undefined && !/^[\x20-\x7E]+$/.test(city)) {
+    errors.push(`tag 60: city ต้องเป็นภาษาอังกฤษ/ASCII เท่านั้น "${city}"`)
   }
 
   let merchantErrors: string[] = []
@@ -361,8 +399,8 @@ export function parse(payload: string): ParsedQr {
     currency: map.get('53'),
     ref1,
     ref2,
-    merchantName: map.get('59'),
-    city: map.get('60'),
+    merchantName,
+    city,
   }
 }
 
