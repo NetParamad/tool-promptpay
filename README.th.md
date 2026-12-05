@@ -89,6 +89,18 @@ generate({ id: '0812345678', amount: '1,250.50' })
 
 ### เอา payload ไปสร้างรูป QR
 
+การวาดรูป QR ไม่อยู่ในแพ็กเกจนี้โดยตั้งใจ — เลือกไลบรารีที่ตรงกับแพลตฟอร์มของคุณ และต้องเอา string จาก `generate()` ไปวาดเท่านั้น ห้ามประกอบ payload เอง
+
+| สภาพแวดล้อม | ตัววาด QR |
+| --- | --- |
+| Node.js / Bun / Deno / browser | [`qrcode`](https://www.npmjs.com/package/qrcode) → `toDataURL()` / `toString()` |
+| React | [`qrcode.react`](https://www.npmjs.com/package/qrcode.react) → `<QRCodeSVG />` |
+| Vue / Svelte / vanilla | `qrcode` + `<img src={dataUrl}>` |
+| Terminal | `qrcode` → `toString({ type: 'terminal' })` |
+| React Native | [`react-native-qrcode-svg`](https://www.npmjs.com/package/react-native-qrcode-svg) |
+
+Node.js, Bun, Deno และ browser:
+
 ```bash
 npm install qrcode
 ```
@@ -98,7 +110,34 @@ import QRCode from 'qrcode'
 import { generate } from 'tool-promptpay'
 
 const payload = generate({ id: '0812345678', amount: 300 })
-const dataUrl = await QRCode.toDataURL(payload, { width: 300 })
+
+const dataUrl = await QRCode.toDataURL(payload, { width: 300 }) // <img src={dataUrl} />
+const svg = await QRCode.toString(payload, { type: 'svg' })
+```
+
+React:
+
+```bash
+npm install qrcode.react
+```
+
+```tsx
+import { QRCodeSVG } from 'qrcode.react'
+import { generate } from 'tool-promptpay'
+
+const payload = generate({ id: '0812345678', amount: 300 })
+
+export function PaymentQr() {
+  return <QRCodeSVG value={payload} size={300} />
+}
+```
+
+Terminal:
+
+```ts
+import QRCode from 'qrcode'
+
+console.log(await QRCode.toString(payload, { type: 'terminal' }))
 ```
 
 ### อ่าน QR payload

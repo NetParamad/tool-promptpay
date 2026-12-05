@@ -89,6 +89,18 @@ generate({ id: '0812345678', amount: '1,250.50' })
 
 ### Turn the payload into a QR image
 
+Rendering is intentionally not part of this package — pick the QR library that fits your platform. Always render the string returned by `generate()`; never hand-build the payload.
+
+| Environment | Renderer |
+| --- | --- |
+| Node.js / Bun / Deno / browser | [`qrcode`](https://www.npmjs.com/package/qrcode) → `toDataURL()` / `toString()` |
+| React | [`qrcode.react`](https://www.npmjs.com/package/qrcode.react) → `<QRCodeSVG />` |
+| Vue / Svelte / vanilla | `qrcode` + `<img src={dataUrl}>` |
+| Terminal | `qrcode` → `toString({ type: 'terminal' })` |
+| React Native | [`react-native-qrcode-svg`](https://www.npmjs.com/package/react-native-qrcode-svg) |
+
+Node.js, Bun, Deno, and the browser:
+
 ```bash
 npm install qrcode
 ```
@@ -98,7 +110,34 @@ import QRCode from 'qrcode'
 import { generate } from 'tool-promptpay'
 
 const payload = generate({ id: '0812345678', amount: 300 })
-const dataUrl = await QRCode.toDataURL(payload, { width: 300 })
+
+const dataUrl = await QRCode.toDataURL(payload, { width: 300 }) // <img src={dataUrl} />
+const svg = await QRCode.toString(payload, { type: 'svg' })
+```
+
+React:
+
+```bash
+npm install qrcode.react
+```
+
+```tsx
+import { QRCodeSVG } from 'qrcode.react'
+import { generate } from 'tool-promptpay'
+
+const payload = generate({ id: '0812345678', amount: 300 })
+
+export function PaymentQr() {
+  return <QRCodeSVG value={payload} size={300} />
+}
+```
+
+Terminal:
+
+```ts
+import QRCode from 'qrcode'
+
+console.log(await QRCode.toString(payload, { type: 'terminal' }))
 ```
 
 ### Parse a QR payload
