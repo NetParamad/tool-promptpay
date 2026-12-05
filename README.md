@@ -1,10 +1,34 @@
-# tool-promptpay
+[EN](README.md) | [TH](README.th.md)
 
-[English](#english) · [ไทย](#ภาษาไทย)
+<h1 align="center">tool-promptpay</h1>
 
-A zero-dependency TypeScript library that builds and reads PromptPay / Thai QR Payment payloads (EMVCo TLV + CRC-16). Works in Node.js, Bun, Deno, and browsers.
+<p align="center">
+  Zero-dependency TypeScript library for building and reading PromptPay / Thai QR Payment payloads.
+</p>
 
-`tool-promptpay` only produces the **QR payload** (a string following the EMVCo / Thai QR Payment standard). It does not render the QR image — pass the payload to any QR library.
+<p align="center">
+  <a href="https://www.npmjs.com/package/tool-promptpay"><strong>npmjs.com/package/tool-promptpay</strong></a>
+</p>
+
+<p align="center">
+  <a href="#overview">Overview</a> ·
+  <a href="#features">Features</a> ·
+  <a href="#install">Install</a> ·
+  <a href="#usage">Usage</a> ·
+  <a href="#api">API</a> ·
+  <a href="#tech-stack">Tech stack</a> ·
+  <a href="#project-structure">Structure</a> ·
+  <a href="#development">Development</a> ·
+  <a href="#caveats">Caveats</a>
+</p>
+
+---
+
+## Overview
+
+`tool-promptpay` builds and reads PromptPay QR payloads — the EMVCo TLV string behind a Thai QR Payment code. It does **not** render the QR image; pass the payload to any QR library.
+
+The package is zero-dependency at runtime, written in strict TypeScript, and ships both ESM and CJS with their own type declarations. It runs in Node.js 18+, Bun, Deno, and browsers via any bundler.
 
 ```ts
 import { generate } from 'tool-promptpay'
@@ -13,26 +37,34 @@ const payload = generate({ id: '0812345678', amount: 300 })
 // '00020101021229370016A0000006770101110113006681234567853037645406300.005802TH6304B12B'
 ```
 
-## English
+- Author: Paramad Choocherdrattana (NetParamad)
+- GitHub: <https://github.com/NetParamad/tool-promptpay>
+- npm: <https://www.npmjs.com/package/tool-promptpay>
 
-### Features
+## Features
 
-| Feature | Use it for |
-| --- | --- |
-| `generate()` | Build a PromptPay QR (AnyID or Bill Payment) with CRC |
-| `parse()` | Read a payload into an object and see whether it is valid |
-| `validate()` | Check only — get `valid` + `errors` |
-| `crc16()` / `verifyCrc()` / `withCrc()` | Low-level CRC helpers when you assemble a payload yourself |
+- **Build PromptPay AnyID QRs** — mobile number, national ID / tax ID (13 digits), or e-Wallet ID (15 digits), auto-detected from one `id` field.
+- **Bill Payment QRs** — tag 30 with Biller ID, `ref1`, optional `ref2`, and amount.
+- **Fixed or open amount** — pass `amount` for a dynamic QR; omit it and the payer enters the amount.
+- **Flexible amount input** — `number` or `string`, including `'1,250.50'` from a form or JSON.
+- **Parse any payload** — TLV tags, CRC, currency, receiver, refs, merchant name and city, plus raw `get(tag)` access.
+- **Validate only** — `validate()` returns `{ valid, errors }` without building the full object.
+- **CRC-16/CCITT-FALSE helpers** — `crc16`, `verifyCrc`, and `withCrc` for payloads you assemble yourself.
+- **Safe defaults** — invalid input throws `RangeError`; `parse()` never throws.
+- **Spec checks** — verifies top-level structure, duplicate tags, CRC, currency, tag 29/30 exclusivity, receiver format, tag 54 length, and ASCII merchant fields.
+- **Interop-tested** — the test suite cross-checks generated payloads with [`promptparse`](https://www.npmjs.com/package/promptparse), the reference JS implementation.
 
-### Install
+## Install
 
 ```bash
 npm install tool-promptpay
 ```
 
-### Quick start
+Requires Node.js 18+ when used outside a bundler.
 
-#### 1. Build a PromptPay QR
+## Usage
+
+### Build a PromptPay QR
 
 ```ts
 import { generate } from 'tool-promptpay'
@@ -43,7 +75,7 @@ const payload = generate({ id: '0812345678', amount: 300 })
 // QR where the payer enters the amount
 const openAmount = generate({ id: '0812345678' })
 
-// amount also accepts a string from a form or JSON
+// amount also accepts a string
 generate({ id: '0812345678', amount: '1,250.50' })
 ```
 
@@ -55,7 +87,7 @@ generate({ id: '0812345678', amount: '1,250.50' })
 | National ID / Tax ID (13 digits) | `1234567890123` |
 | e-Wallet ID (15 digits) | `123456789012345` |
 
-#### 2. Turn the payload into a QR image
+### Turn the payload into a QR image
 
 ```bash
 npm install qrcode
@@ -66,12 +98,10 @@ import QRCode from 'qrcode'
 import { generate } from 'tool-promptpay'
 
 const payload = generate({ id: '0812345678', amount: 300 })
-
 const dataUrl = await QRCode.toDataURL(payload, { width: 300 })
-// use dataUrl as <img src={dataUrl} />
 ```
 
-#### 3. Read a QR back into an object
+### Parse a QR payload
 
 ```ts
 import { parse } from 'tool-promptpay'
@@ -82,12 +112,12 @@ qr.valid                 // true
 qr.type                  // 'promptpay' | 'bill-payment' | 'unknown'
 qr.amount                // 300
 qr.receiver.mobile       // '0066812345678'
-qr.get('54')             // '300.00' — read a raw tag
+qr.get('54')             // '300.00' — raw tag access
 ```
 
-`parse()` **never throws** — a broken payload returns `valid: false` with `errors` (messages are in Thai).
+`parse()` never throws. A broken payload returns `valid: false` with Thai error messages.
 
-#### 4. Validate only
+### Validate only
 
 ```ts
 import { validate } from 'tool-promptpay'
@@ -112,9 +142,9 @@ const payload = generate({
 })
 ```
 
-### API
+## API
 
-#### `generate(input): string`
+### `generate(input): string`
 
 Builds a payload and appends the `63` CRC tag.
 
@@ -136,11 +166,11 @@ type BillPaymentInput = {
 }
 ```
 
-Invalid input **throws `RangeError`** with a Thai message, for example `เบอร์มือถือไม่ถูกต้อง: "123"`.
+Invalid input throws `RangeError` with a Thai message, for example `เบอร์มือถือไม่ถูกต้อง: "123"`.
 
-`create()` is kept for compatibility but is deprecated — use `generate()` instead.
+`create()` is kept as a deprecated alias of `generate()`.
 
-#### `parse(payload): ParsedQr`
+### `parse(payload): ParsedQr`
 
 ```ts
 type ParsedQr = {
@@ -161,204 +191,77 @@ type ParsedQr = {
 }
 ```
 
-`parse()` checks TLV structure, CRC, currency, the presence of tag `29` or `30`, and the receiver account format.
+### `validate(payload): { valid: boolean; errors: string[] }`
 
-#### `validate(payload): { valid: boolean; errors: string[] }`
+A shortcut when you only need the result, not the full object.
 
-A shortcut when you only care about the result, not the full object.
+### Low-level helpers
 
-### Caveats
+| Export | Purpose |
+| --- | --- |
+| `crc16(value)` | CRC-16/CCITT-FALSE as 4 uppercase hex characters |
+| `verifyCrc(payload)` | Check the trailing `6304` CRC tag |
+| `withCrc(payload)` | Append or replace the CRC tag |
+| `encodeTag(id, value)` | Encode one TLV tag |
+| `encodeTlv(tags)` | Encode a list of `[id, value]` pairs |
+| `parseTlv(payload)` | Split a payload into top-level tags |
+| `toTagMap(tags)` | Turn a tag list into an `id → value` map |
 
-- `merchantName` / `city` must be ASCII (EMVCo defines tags 59/60 as `ans`) — Thai text is rejected so you never ship a QR that scanners misread.
+## Tech stack
+
+| Area | Choice |
+| --- | --- |
+| Language | TypeScript (strict) |
+| Runtime deps | None |
+| Build | [tsup](https://tsup.egoist.dev) — ESM + CJS + `.d.ts` / `.d.cts` |
+| Tests | [Vitest](https://vitest.dev) |
+| Interop reference | [`promptparse`](https://www.npmjs.com/package/promptparse) (dev only) |
+| Standard | EMVCo Merchant-Presented QR + Thai QR Payment |
+
+## Project structure
+
+```
+src/
+  index.ts          public exports
+  promptpay.ts      generate / parse / validate, AnyID and Bill Payment
+  tlv.ts            TLV encode/decode, TlvError
+  crc.ts            CRC-16/CCITT-FALSE helpers
+test/
+  promptpay.test.ts round-trips, edge cases, promptparse interop
+README.md           English documentation
+README.th.md        Thai documentation
+tsup.config.ts      dual ESM/CJS build
+tsconfig.json       strict TypeScript config
+```
+
+## Development
+
+Requirements: **Node.js >= 18** and **npm** (`package-lock.json` is committed).
+
+```bash
+git clone https://github.com/NetParamad/tool-promptpay.git
+cd tool-promptpay
+npm install
+npm test
+```
+
+### Scripts
+
+| Command | Description |
+| --- | --- |
+| `npm test` | Run the Vitest suite |
+| `npm run typecheck` | `tsc --noEmit` |
+| `npm run build` | Build `dist/` with tsup |
+| `npm run prepublishOnly` | Typecheck, test, and build before publish |
+
+## Caveats
+
+- `merchantName` / `city` must be ASCII — EMVCo defines tags 59/60 as `ans`, so Thai text is rejected rather than emitted as a QR that scanners misread.
 - Maximum amount is `9,999,999,999.99` baht (tag 54 is limited to 13 characters).
-- Data from `parse()` comes **from the QR**, not from a payment confirmation — verify it with the bank or payment provider.
+- Data from `parse()` comes **from the QR**, not from a payment confirmation — verify with the bank or payment provider.
 - The library does not call bank APIs, store data, or require any key.
-- A valid CRC does not make a QR business-valid (the amount or receiver may not be what you expect) — verify on the server before paying.
-
-### Development
-
-```bash
-npm install
-npm run typecheck
-npm test
-npm run build
-```
-
-## ภาษาไทย
-
-สร้างและอ่าน PromptPay QR แบบง่าย — zero dependency, TypeScript ใช้ได้ทั้ง Node.js, Bun, Deno และ browser
-
-`tool-promptpay` รับผิดชอบแค่ **payload ของ QR** (string ตามมาตรฐาน EMVCo/Thai QR Payment) ไม่ได้วาดรูป QR ให้ — เอา payload ไปต่อกับไลบรารี QR ตัวไหนก็ได้
-
-### ทำอะไรได้บ้าง
-
-| ฟีเจอร์ | ใช้เมื่อ |
-| --- | --- |
-| `generate()` | สร้าง PromptPay QR (AnyID หรือ Bill Payment) พร้อม CRC |
-| `parse()` | อ่าน payload เป็น object พร้อมบอกว่าถูกต้องไหม |
-| `validate()` | เช็คอย่างเดียว เอา `valid` + `errors` |
-| `crc16()` / `verifyCrc()` / `withCrc()` | ใช้ CRC ระดับล่าง ถ้าต้องประกอบ payload เอง |
-
-### ติดตั้ง
-
-```bash
-npm install tool-promptpay
-```
-
-### เริ่มใช้ใน 30 วินาที
-
-#### 1. สร้าง PromptPay QR
-
-```ts
-import { generate } from 'tool-promptpay'
-
-// QR แบบระบุยอด
-const payload = generate({ id: '0812345678', amount: 300 })
-
-// QR แบบให้ผู้จ่ายกรอกยอดเอง
-const openAmount = generate({ id: '0812345678' })
-
-// รับ amount เป็น string จากฟอร์มหรือ JSON ก็ได้
-generate({ id: '0812345678', amount: '1,250.50' })
-```
-
-`id` ใส่อะไรได้บ้าง — ระบบเดาชนิดให้เอง:
-
-| ชนิด | ตัวอย่าง |
-| --- | --- |
-| เบอร์มือถือ | `0812345678`, `081-234-5678`, `+66812345678`, `66812345678` |
-| เลขบัตรประชาชน / เลขผู้เสียภาษี 13 หลัก | `1234567890123` |
-| e-Wallet 15 หลัก | `123456789012345` |
-
-#### 2. เอา payload ไปสร้างรูป QR
-
-```bash
-npm install qrcode
-```
-
-```ts
-import QRCode from 'qrcode'
-import { generate } from 'tool-promptpay'
-
-const payload = generate({ id: '0812345678', amount: 300 })
-
-const dataUrl = await QRCode.toDataURL(payload, { width: 300 })
-// เอา dataUrl ไปใส่ <img src={dataUrl} />
-```
-
-#### 3. อ่าน QR กลับมาเป็น object
-
-```ts
-import { parse } from 'tool-promptpay'
-
-const qr = parse(payload)
-
-qr.valid                 // true
-qr.type                  // 'promptpay' | 'bill-payment' | 'unknown'
-qr.amount                // 300
-qr.receiver.mobile       // '0066812345678'
-qr.get('54')             // '300.00' — อ่าน tag ดิบ
-```
-
-`parse()` **ไม่ throw** — payload เสียจะได้ `valid: false` พร้อม `errors` เป็นภาษาไทย
-
-#### 4. ตรวจอย่างเดียว
-
-```ts
-import { validate } from 'tool-promptpay'
-
-const { valid, errors } = validate(payload)
-
-if (!valid) {
-  console.error(errors) // ['tag 63: CRC ไม่ถูกต้อง']
-}
-```
-
-### Bill Payment
-
-```ts
-import { generate } from 'tool-promptpay'
-
-const payload = generate({
-  billerId: '1234567890123', // 13–15 หลัก
-  ref1: 'INV001',            // ไม่เกิน 20 ตัวอักษร
-  ref2: 'CUSTOMER01',        // ไม่บังคับ
-  amount: 1250.5,
-})
-```
-
-### API
-
-#### `generate(input): string`
-
-สร้าง payload พร้อม tag `63` CRC
-
-```ts
-type PromptPayInput = {
-  id: string                 // เบอร์มือถือ / 13 หลัก / 15 หลัก
-  amount?: number | string   // บาท, ทศนิยมไม่เกิน 2 ตำแหน่ง
-  merchantName?: string      // ไม่เกิน 25 ตัวอักษร, ASCII เท่านั้น
-  city?: string              // ไม่เกิน 15 ตัวอักษร, ASCII เท่านั้น
-}
-
-type BillPaymentInput = {
-  billerId: string           // 13–15 หลัก
-  ref1: string               // ไม่เกิน 20 ตัวอักษร
-  ref2?: string
-  amount?: number | string
-  merchantName?: string
-  city?: string
-}
-```
-
-input ผิดจะ **throw `RangeError`** พร้อมข้อความภาษาไทย เช่น `เบอร์มือถือไม่ถูกต้อง: "123"`
-
-`create()` ยังมีอยู่เพื่อความเข้ากันได้ แต่มีสถานะ deprecated — ใช้ `generate()` แทน
-
-#### `parse(payload): ParsedQr`
-
-```ts
-type ParsedQr = {
-  raw: string
-  valid: boolean
-  errors: string[]
-  type: 'promptpay' | 'bill-payment' | 'unknown'
-  isDynamic: boolean              // true = ระบุยอดแล้ว
-  amount?: number
-  currency?: string               // '764' = THB
-  receiver: { mobile?; nationalId?; ewalletId?; billerId? }
-  ref1?: string
-  ref2?: string
-  merchantName?: string
-  city?: string
-  tags: Array<{ id: string; length: number; value: string }>
-  get(id: string): string | undefined
-}
-```
-
-`parse()` ตรวจให้: โครงสร้าง TLV, CRC, สกุลเงิน, มี tag `29` หรือ `30` อย่างใดอย่างหนึ่ง, รูปแบบบัญชีผู้รับ
-
-#### `validate(payload): { valid: boolean; errors: string[] }`
-
-ทางลัดเมื่อสนใจแค่ผลตรวจ ไม่ต้องได้ object เต็ม
-
-### ข้อควรรู้
-
-- `merchantName` / `city` ต้องเป็น ASCII (EMVCo กำหนด tag 59/60 เป็น `ans`) — ชื่อภาษาไทยจะถูกปฏิเสธเพื่อไม่ให้ได้ QR ที่เครื่องอ่านตีความผิด
-- จำนวนเงินสูงสุด `9,999,999,999.99` บาท (tag 54 ยาวได้ไม่เกิน 13 ตัวอักษร)
-- ค่าที่ได้จาก `parse()` เป็น **ข้อมูลจาก QR** ไม่ใช่หลักฐานการชำระเงิน — ต้องยืนยันกับธนาคาร/ผู้ให้บริการอีกครั้ง
-- ไลบรารีนี้ไม่เรียก API ธนาคาร ไม่เก็บข้อมูล และไม่ต้องใช้ key ใด ๆ
-- ตรวจ CRC แล้วยังไม่แปลว่า QR ถูกต้องตามธุรกิจ (เช่น ยอดเงินหรือบัญชีผู้รับอาจไม่ใช่ที่คาด) — ควรตรวจฝั่งเซิร์ฟเวอร์ก่อนจ่ายเงิน
-
-### การพัฒนา
-
-```bash
-npm install
-npm run typecheck
-npm test
-npm run build
-```
+- A valid CRC does not make a QR business-valid; verify the amount and receiver on the server before paying.
 
 ## License
 
-MIT
+MIT (see [LICENSE](LICENSE)).
