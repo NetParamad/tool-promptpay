@@ -1,6 +1,6 @@
 {
   "name": "tool-promptpay",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "สร้างและอ่าน PromptPay QR แบบง่าย — zero dependency, TypeScript",
   "type": "module",
   "main": "./dist/index.cjs",
