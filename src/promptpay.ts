@@ -4,10 +4,13 @@ import { encodeTag, encodeTlv, parseTlv, toTagMap, TlvError, type TlvTag } from 
 const PROMPTPAY_AID = 'A000000677010111'
 const BILL_PAYMENT_AID = 'A000000677010112'
 
+/** จำนวนเงินเป็นบาท: รับ number หรือ string ที่มี comma ได้ เช่น `"1,250.50"` */
+export type AmountInput = number | string
+
 export type PromptPayInput = {
   /** เบอร์มือถือ, เลขบัตรประชาชน, เลขผู้เสียภาษี หรือ e-Wallet ID */
   id: string
-  amount?: number
+  amount?: AmountInput
   merchantName?: string
   city?: string
 }
@@ -19,7 +22,7 @@ export type BillPaymentInput = {
   ref1: string
   /** เลขอ้างอิง 2 (ไม่เกิน 20 ตัวอักษร) */
   ref2?: string
-  amount?: number
+  amount?: AmountInput
   merchantName?: string
   city?: string
 }
@@ -72,12 +75,31 @@ function normalizeMobile(raw: string): string {
   )
 }
 
-function formatAmount(amount: number): string {
-  if (!Number.isFinite(amount) || amount <= 0) {
-    throw new RangeError(`จำนวนเงินไม่ถูกต้อง: ${amount} (ต้องมากกว่า 0)`)
+function formatAmount(amount: AmountInput): string {
+  if (typeof amount === 'number') {
+    if (!Number.isFinite(amount) || amount <= 0) {
+      throw new RangeError(`จำนวนเงินไม่ถูกต้อง: ${amount} (ต้องมากกว่า 0)`)
+    }
+
+    const formatted = amount.toFixed(2)
+    if (Math.abs(Number(formatted) - amount) > 1e-9) {
+      throw new RangeError(`จำนวนเงินมีทศนิยมเกิน 2 ตำแหน่ง: ${amount}`)
+    }
+    if (Number(formatted) <= 0) {
+      throw new RangeError(`จำนวนเงินต้องมากกว่า 0: ${amount}`)
+    }
+
+    return formatted
   }
 
-  return amount.toFixed(2)
+  const cleaned = amount.trim().replace(/[,\s]/g, '')
+  if (!/^\d+(\.\d{1,2})?$/.test(cleaned) || Number(cleaned) <= 0) {
+    throw new RangeError(
+      `จำนวนเงินไม่ถูกต้อง: "${amount}" (ต้องเป็นตัวเลขมากกว่า 0 และมีทศนิยมไม่เกิน 2 ตำแหน่ง)`,
+    )
+  }
+
+  return Number(cleaned).toFixed(2)
 }
 
 function assertMaxLength(label: string, value: string, max: number): void {
@@ -181,13 +203,21 @@ function buildBillPayment(input: BillPaymentInput): string {
  *
  * - ส่ง `id` = เบอร์มือถือ / เลข 13 หลัก / e-Wallet 15 หลัก → PromptPay AnyID
  * - ส่ง `billerId` + `ref1` → Bill Payment
+ *
+ * @example
+ * generate({ id: '0812345678', amount: 300 }) // QR แบบระบุยอด
+ * generate({ id: '0812345678' }) // QR แบบให้ผู้จ่ายกรอกยอดเอง
+ * generate({ billerId: '1234567890123', ref1: 'INV001' }) // Bill Payment
  */
-export function create(input: CreateInput): string {
+export function generate(input: CreateInput): string {
   if ('billerId' in input) {
     return buildBillPayment(input)
   }
   return buildPromptPay(input)
 }
+
+/** @deprecated ใช้ {@link generate} แทน */
+export const create = generate
 
 function readMerchantAccount(
   map: Map<string, string>,
