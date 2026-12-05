@@ -1,0 +1,43 @@
+{
+  "name": "promptpay-qr-kit",
+  "version": "0.1.0",
+  "description": "สร้างและอ่าน PromptPay QR แบบง่าย — zero dependency, TypeScript",
+  "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "sideEffects": false,
+  "scripts": {
+    "build": "tsup",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "promptpay",
+    "promptpay-qr",
+    "thai-qr-payment",
+    "emvco",
+    "qr-code",
+    "thailand",
+    "bill-payment"
+  ],
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "devDependencies": {
+    "tsup": "^8.3.5",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}
