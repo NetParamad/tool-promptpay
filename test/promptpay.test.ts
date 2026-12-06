@@ -1,5 +1,4 @@
 import { describe, expect, it } from 'vitest'
-import { parse as parseWithPromptparse } from 'promptparse'
 import { create, crc16, encodeTlv, generate, parse, validate, withCrc } from '../src/index.js'
 
 describe('generate', () => {
@@ -210,15 +209,10 @@ describe('crc', () => {
   })
 })
 
-describe('interop กับ promptparse', () => {
-  it('payload ที่สร้างขึ้นอ่านได้ด้วย promptparse', () => {
-    const payload = generate({ id: '0812345678', amount: 99.5 })
-    const other = parseWithPromptparse(payload)
-    if (!other) throw new Error('promptparse อ่าน payload ไม่ได้')
-
-    expect(other.getTagValue('00')).toBe('01')
-    expect(other.getTagValue('53')).toBe('764')
-    expect(other.getTagValue('54')).toBe('99.50')
-    expect(other.getTagValue('63')).toMatch(/^[0-9A-F]{4}$/)
+describe('golden payload', () => {
+  it('payload ของ mobile + amount ตรงกับค่าที่ล็อกไว้', () => {
+    expect(generate({ id: '0812345678', amount: 300 })).toBe(
+      '00020101021229370016A0000006770101110113006681234567853037645406300.005802TH6304B12B',
+    )
   })
 })

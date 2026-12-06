@@ -52,7 +52,7 @@ const payload = generate({ id: '0812345678', amount: 300 })
 - **CRC-16/CCITT-FALSE helpers** — `crc16`, `verifyCrc`, and `withCrc` for payloads you assemble yourself.
 - **Safe defaults** — invalid input throws `RangeError`; `parse()` never throws.
 - **Spec checks** — verifies top-level structure, duplicate tags, CRC, currency, tag 29/30 exclusivity, receiver format, tag 54 length, and ASCII merchant fields.
-- **Interop-tested** — the test suite cross-checks generated payloads with [`promptparse`](https://www.npmjs.com/package/promptparse), the reference JS implementation.
+- **Regression-locked output** — a golden test pins the generated payload string, so an accidental format change fails CI.
 
 ## Install
 
@@ -266,7 +266,6 @@ String amounts also accept properly grouped commas: `'1,250.50'` and `'1250.50'`
 | Runtime deps | None |
 | Build | [tsup](https://tsup.egoist.dev) — ESM + CJS + `.d.ts` / `.d.cts` |
 | Tests | [Vitest](https://vitest.dev) |
-| Interop reference | [`promptparse`](https://www.npmjs.com/package/promptparse) (dev only) |
 | Standard | EMVCo Merchant-Presented QR + Thai QR Payment |
 
 ## Project structure
@@ -278,7 +277,7 @@ src/
   tlv.ts            TLV encode/decode, TlvError
   crc.ts            CRC-16/CCITT-FALSE helpers
 test/
-  promptpay.test.ts round-trips, edge cases, promptparse interop
+  promptpay.test.ts round-trips, edge cases, golden payload
 README.md           English documentation
 README.th.md        Thai documentation
 tsup.config.ts      dual ESM/CJS build

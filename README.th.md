@@ -52,7 +52,7 @@ const payload = generate({ id: '0812345678', amount: 300 })
 - **helper CRC-16/CCITT-FALSE** — `crc16`, `verifyCrc` และ `withCrc` สำหรับ payload ที่ประกอบเอง
 - **ค่าเริ่มต้นที่ปลอดภัย** — input ผิด throw `RangeError` ส่วน `parse()` ไม่ throw เลย
 - **ตรวจตามมาตรฐาน** — โครงสร้าง top-level, tag ซ้ำ, CRC, สกุลเงิน, tag 29/30 ซ้ำกัน, รูปแบบบัญชีผู้รับ, ความยาว tag 54 และ merchant field ที่ต้องเป็น ASCII
-- **ทดสอบ interop จริง** — ชุดเทสต์เทียบ payload กับ [`promptparse`](https://www.npmjs.com/package/promptparse) ซึ่งเป็น implementation อ้างอิงของ JS
+- **ล็อก output ด้วย golden test** — มีเทสต์ปัก payload ที่ generate ออกมา ถ้ารูปแบบเปลี่ยนโดยไม่ตั้งใจ CI จะ fail
 
 ## ติดตั้ง
 
@@ -266,7 +266,6 @@ type ParsedQr = {
 | Runtime dependency | ไม่มี |
 | Build | [tsup](https://tsup.egoist.dev) — ESM + CJS + `.d.ts` / `.d.cts` |
 | เทสต์ | [Vitest](https://vitest.dev) |
-| อ้างอิง interop | [`promptparse`](https://www.npmjs.com/package/promptparse) (dev เท่านั้น) |
 | มาตรฐาน | EMVCo Merchant-Presented QR + Thai QR Payment |
 
 ## โครงสร้างโปรเจกต์
@@ -278,7 +277,7 @@ src/
   tlv.ts            encode/decode TLV, TlvError
   crc.ts            helper CRC-16/CCITT-FALSE
 test/
-  promptpay.test.ts round-trip, edge case, interop กับ promptparse
+  promptpay.test.ts round-trip, edge case, golden payload
 README.md           เอกสารภาษาอังกฤษ
 README.th.md        เอกสารภาษาไทย
 tsup.config.ts      build ESM/CJS
