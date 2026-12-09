@@ -1,3 +1,5 @@
+import { parseTlv } from './tlv.js'
+
 /** CRC-16/CCITT-FALSE — the variant EMVCo QR uses. */
 export function crc16(input: string): string {
   let crc = 0xffff
@@ -23,8 +25,26 @@ export function verifyCrc(payload: string): boolean {
   return crc16(payload.slice(0, -4)) === provided
 }
 
+/**
+ * Strip a trailing `63 04` CRC tag by structure, never by raw regex:
+ * a tag value ending in `6304XXXX` is data, not a CRC tag.
+ */
+function stripTrailingCrc(payload: string): string {
+  try {
+    const tags = parseTlv(payload)
+    const last = tags[tags.length - 1]
+    if (last?.id === '63' && last.length === 4) {
+      return payload.slice(0, payload.length - (4 + last.length))
+    }
+  } catch {
+    // Not a well-formed TLV payload — leave it untouched.
+  }
+
+  return payload
+}
+
 /** Append (or replace) the `63 04` CRC tag. */
 export function withCrc(payload: string): string {
-  const body = payload.replace(/6304[0-9A-Fa-f]{4}$/, '')
+  const body = stripTrailingCrc(payload)
   return body + CRC_TAG + crc16(body + CRC_TAG)
 }

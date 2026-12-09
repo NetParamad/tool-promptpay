@@ -4,6 +4,10 @@ import { encodeTag, encodeTlv, parseTlv, toTagMap, TlvError, type TlvTag } from 
 const PROMPTPAY_AID = 'A000000677010111'
 const BILL_PAYMENT_AID = 'A000000677010112'
 
+/** Thai QR Payment: tag 54 ยาวได้ไม่เกิน 13 ตัวอักษร → 9,999,999,999.99 บาท */
+const MAX_AMOUNT = 9_999_999_999.99
+const MAX_AMOUNT_TEXT = '9,999,999,999.99'
+
 /** จำนวนเงินเป็นบาท: รับ number หรือ string ที่มี comma ได้ เช่น `"1,250.50"` */
 export type AmountInput = number | string
 
@@ -18,9 +22,9 @@ export type PromptPayInput = {
 export type BillPaymentInput = {
   /** Biller ID 13–15 หลัก */
   billerId: string
-  /** เลขอ้างอิง 1 (ไม่เกิน 20 ตัวอักษร) */
+  /** เลขอ้างอิง 1 (ไม่เกิน 20 ตัวอักษร, ASCII เท่านั้น) */
   ref1: string
-  /** เลขอ้างอิง 2 (ไม่เกิน 20 ตัวอักษร) */
+  /** เลขอ้างอิง 2 (ไม่เกิน 20 ตัวอักษร, ASCII เท่านั้น) */
   ref2?: string
   amount?: AmountInput
   merchantName?: string
@@ -59,12 +63,15 @@ export type ValidationResult = {
   errors: string[]
 }
 
-function digitsOnly(input: string): string {
-  return input.replace(/\D/g, '')
+/** ลบ separator ที่อนุญาตในเลขบัญชีเท่านั้น — ตัวอักษรอื่นจะทำให้ validation fail */
+const ID_SEPARATOR = /[\s\-()+.]/g
+
+function stripIdSeparators(input: string): string {
+  return input.replace(ID_SEPARATOR, '')
 }
 
 function normalizeMobile(raw: string): string {
-  const digits = digitsOnly(raw)
+  const digits = stripIdSeparators(raw)
 
   if (/^0066\d{9}$/.test(digits)) return digits
   if (/^66\d{9}$/.test(digits)) return `00${digits}`
@@ -75,13 +82,37 @@ function normalizeMobile(raw: string): string {
   )
 }
 
+function assertString(label: string, value: unknown): asserts value is string {
+  if (typeof value !== 'string') {
+    throw new RangeError(`${label} ต้องเป็น string`)
+  }
+}
+
+/**
+ * กัน `toFixed(2)` คืน exponential (`1e+21`) หรือ `Infinity` เมื่อยอดใหญ่เกิน
+ * ซึ่งเดิมหลุดผ่าน `assertAmountLength()` เพราะความยาวสั้น
+ */
+function assertFormattedAmount(formatted: string, original: string): string {
+  if (!/^\d+\.\d{2}$/.test(formatted)) {
+    throw new RangeError(
+      `จำนวนเงินเกินขีดจำกัดของ QR (สูงสุด ${MAX_AMOUNT_TEXT} บาท): ${original}`,
+    )
+  }
+
+  return formatted
+}
+
 function formatAmount(amount: AmountInput): string {
+  if (typeof amount !== 'number' && typeof amount !== 'string') {
+    throw new RangeError(`จำนวนเงินไม่ถูกต้อง: ${String(amount)}`)
+  }
+
   if (typeof amount === 'number') {
     if (!Number.isFinite(amount) || amount <= 0) {
       throw new RangeError(`จำนวนเงินไม่ถูกต้อง: ${amount} (ต้องมากกว่า 0)`)
     }
 
-    const formatted = amount.toFixed(2)
+    const formatted = assertFormattedAmount(amount.toFixed(2), String(amount))
     if (Math.abs(Number(formatted) - amount) > 1e-9) {
       throw new RangeError(`จำนวนเงินมีทศนิยมเกิน 2 ตำแหน่ง: ${amount}`)
     }
@@ -106,13 +137,13 @@ function formatAmount(amount: AmountInput): string {
     throw new RangeError(`จำนวนเงินไม่ถูกต้อง: "${amount}" (ต้องมากกว่า 0)`)
   }
 
-  return assertAmountLength(value.toFixed(2), amount)
+  return assertAmountLength(assertFormattedAmount(value.toFixed(2), amount), amount)
 }
 
 /** EMVCo tag 54 รับได้ไม่เกิน 13 ตัวอักษร เช่น `9999999999.99` */
 function assertAmountLength(formatted: string, original: string): string {
   if (formatted.length > 13) {
-    throw new RangeError(`จำนวนเงินเกินขีดจำกัดของ QR (สูงสุด 9,999,999,999.99 บาท): ${original}`)
+    throw new RangeError(`จำนวนเงินเกินขีดจำกัดของ QR (สูงสุด ${MAX_AMOUNT_TEXT} บาท): ${original}`)
   }
 
   return formatted
@@ -138,15 +169,16 @@ function assertRequired(label: string, value: string): void {
 }
 
 function anyIdField(id: string): { tag: string; value: string } {
-  const digits = digitsOnly(id)
+  assertString('id', id)
+  const digits = stripIdSeparators(id)
 
   if (/^(0\d{9}|66\d{9}|0066\d{9})$/.test(digits)) {
     return { tag: '01', value: normalizeMobile(digits) }
   }
-  if (digits.length === 13) {
+  if (/^\d{13}$/.test(digits)) {
     return { tag: '02', value: digits }
   }
-  if (digits.length === 15) {
+  if (/^\d{15}$/.test(digits)) {
     return { tag: '03', value: digits }
   }
 
@@ -168,11 +200,13 @@ function buildPromptPay(input: PromptPayInput): string {
   if (input.amount !== undefined) tags.push(['54', formatAmount(input.amount)])
   tags.push(['58', 'TH'])
   if (input.merchantName) {
+    assertString('merchantName', input.merchantName)
     assertMaxLength('merchantName', input.merchantName, 25)
     assertAscii('merchantName', input.merchantName)
     tags.push(['59', input.merchantName])
   }
   if (input.city) {
+    assertString('city', input.city)
     assertMaxLength('city', input.city, 15)
     assertAscii('city', input.city)
     tags.push(['60', input.city])
@@ -182,7 +216,9 @@ function buildPromptPay(input: PromptPayInput): string {
 }
 
 function buildBillPayment(input: BillPaymentInput): string {
-  const billerId = digitsOnly(input.billerId)
+  assertString('billerId', input.billerId)
+  assertString('ref1', input.ref1)
+  const billerId = stripIdSeparators(input.billerId)
 
   if (!/^\d{13,15}$/.test(billerId)) {
     throw new RangeError(`Biller ID ไม่ถูกต้อง: "${input.billerId}" (ต้องเป็น 13–15 หลัก)`)
@@ -190,8 +226,11 @@ function buildBillPayment(input: BillPaymentInput): string {
 
   assertRequired('ref1', input.ref1)
   assertMaxLength('ref1', input.ref1, 20)
-  if (input.ref2 !== undefined) {
+  assertAscii('ref1', input.ref1)
+  if (input.ref2) {
+    assertString('ref2', input.ref2)
     assertMaxLength('ref2', input.ref2, 20)
+    assertAscii('ref2', input.ref2)
   }
 
   const tags: Array<[string, string]> = [
@@ -237,6 +276,9 @@ function buildBillPayment(input: BillPaymentInput): string {
  * generate({ billerId: '1234567890123', ref1: 'INV001' }) // Bill Payment
  */
 export function generate(input: CreateInput): string {
+  if (!input || typeof input !== 'object') {
+    throw new RangeError('input ต้องเป็น object')
+  }
   if ('billerId' in input) {
     return buildBillPayment(input)
   }
@@ -252,13 +294,23 @@ function readMerchantAccount(
   const receiver: Receiver = {}
   const errors: string[] = []
 
-  const sub = (id: string): Map<string, string> | undefined => {
+  const subTags = (id: string): TlvTag[] | undefined => {
     const value = map.get(id)
-    return value === undefined ? undefined : toTagMap(parseTlv(value))
+    return value === undefined ? undefined : parseTlv(value)
   }
 
-  const anyId = sub('29')
-  if (anyId) {
+  const checkDuplicates = (prefix: string, tags: TlvTag[]): void => {
+    const seen = new Set<string>()
+    for (const tag of tags) {
+      if (seen.has(tag.id)) errors.push(`${prefix}: พบ sub-tag ${tag.id} ซ้ำ`)
+      seen.add(tag.id)
+    }
+  }
+
+  const anyTags = subTags('29')
+  if (anyTags) {
+    checkDuplicates('tag 29', anyTags)
+    const anyId = toTagMap(anyTags)
     const aid = anyId.get('00')
     if (aid !== PROMPTPAY_AID) {
       errors.push(`tag 29: ไม่รู้จัก AID "${aid ?? ''}"`)
@@ -281,10 +333,12 @@ function readMerchantAccount(
     }
   }
 
-  const billPayment = sub('30')
+  const billTags = subTags('30')
   let ref1: string | undefined
   let ref2: string | undefined
-  if (billPayment) {
+  if (billTags) {
+    checkDuplicates('tag 30', billTags)
+    const billPayment = toTagMap(billTags)
     const aid = billPayment.get('00')
     if (aid !== BILL_PAYMENT_AID) {
       errors.push(`tag 30: ไม่รู้จัก AID "${aid ?? ''}"`)
@@ -298,6 +352,17 @@ function readMerchantAccount(
     }
     if (!ref1) {
       errors.push('tag 30: ไม่พบ ref1')
+    } else {
+      if (ref1.length > 20) errors.push('tag 30: ref1 ยาวเกิน 20 ตัวอักษร')
+      if (!/^[\x20-\x7E]+$/.test(ref1)) {
+        errors.push(`tag 30: ref1 ต้องเป็นภาษาอังกฤษ/ASCII เท่านั้น "${ref1}"`)
+      }
+    }
+    if (ref2) {
+      if (ref2.length > 20) errors.push('tag 30: ref2 ยาวเกิน 20 ตัวอักษร')
+      if (!/^[\x20-\x7E]+$/.test(ref2)) {
+        errors.push(`tag 30: ref2 ต้องเป็นภาษาอังกฤษ/ASCII เท่านั้น "${ref2}"`)
+      }
     }
   }
 
@@ -349,6 +414,15 @@ export function parse(payload: string): ParsedQr {
 
   if (map.get('53') !== '764') errors.push('tag 53: currency ต้องเป็น "764" (THB)')
 
+  const poi = map.get('01')
+  if (poi !== '11' && poi !== '12') {
+    errors.push(`tag 01: ต้องเป็น "11" (static) หรือ "12" (dynamic) (พบ "${poi ?? ''}")`)
+  }
+  const country = map.get('58')
+  if (country !== 'TH') {
+    errors.push(`tag 58: country ต้องเป็น "TH" (พบ "${country ?? ''}")`)
+  }
+
   if (!map.has('29') && !map.has('30')) {
     errors.push('ไม่พบ tag 29 (PromptPay) หรือ tag 30 (Bill Payment)')
   }
@@ -366,16 +440,31 @@ export function parse(payload: string): ParsedQr {
     } else if (rawAmount.length > 13) {
       errors.push(`tag 54: จำนวนเงินยาวเกิน 13 ตัวอักษร "${rawAmount}"`)
       amount = undefined
+    } else if (amount > MAX_AMOUNT) {
+      errors.push(
+        `tag 54: จำนวนเงินเกินขีดจำกัด (สูงสุด ${MAX_AMOUNT_TEXT} บาท) "${rawAmount}"`,
+      )
+      amount = undefined
     }
   }
 
   const merchantName = map.get('59')
   const city = map.get('60')
-  if (merchantName !== undefined && !/^[\x20-\x7E]+$/.test(merchantName)) {
-    errors.push(`tag 59: merchantName ต้องเป็นภาษาอังกฤษ/ASCII เท่านั้น "${merchantName}"`)
+  if (merchantName !== undefined) {
+    if (merchantName.length > 25) {
+      errors.push(`tag 59: merchantName ยาวเกิน 25 ตัวอักษร "${merchantName}"`)
+    }
+    if (!/^[\x20-\x7E]+$/.test(merchantName)) {
+      errors.push(`tag 59: merchantName ต้องเป็นภาษาอังกฤษ/ASCII เท่านั้น "${merchantName}"`)
+    }
   }
-  if (city !== undefined && !/^[\x20-\x7E]+$/.test(city)) {
-    errors.push(`tag 60: city ต้องเป็นภาษาอังกฤษ/ASCII เท่านั้น "${city}"`)
+  if (city !== undefined) {
+    if (city.length > 15) {
+      errors.push(`tag 60: city ยาวเกิน 15 ตัวอักษร "${city}"`)
+    }
+    if (!/^[\x20-\x7E]+$/.test(city)) {
+      errors.push(`tag 60: city ต้องเป็นภาษาอังกฤษ/ASCII เท่านั้น "${city}"`)
+    }
   }
 
   let merchantErrors: string[] = []

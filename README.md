@@ -51,7 +51,7 @@ const payload = generate({ id: '0812345678', amount: 300 })
 - **Validate only** — `validate()` returns `{ valid, errors }` without building the full object.
 - **CRC-16/CCITT-FALSE helpers** — `crc16`, `verifyCrc`, and `withCrc` for payloads you assemble yourself.
 - **Safe defaults** — invalid input throws `RangeError`; `parse()` never throws.
-- **Spec checks** — verifies top-level structure, duplicate tags, CRC, currency, tag 29/30 exclusivity, receiver format, tag 54 length, and ASCII merchant fields.
+- **Spec checks** — verifies top-level structure, duplicate tags, CRC, currency, point-of-initiation/country tags, tag 29/30 exclusivity, receiver format, tag 54 length, and ASCII merchant/reference fields.
 - **Regression-locked output** — a golden test pins the generated payload string, so an accidental format change fails CI.
 
 ## Install
@@ -175,8 +175,8 @@ import { generate } from 'tool-promptpay'
 
 const payload = generate({
   billerId: '1234567890123', // 13–15 digits
-  ref1: 'INV001',            // up to 20 characters
-  ref2: 'CUSTOMER01',        // optional
+  ref1: 'INV001',            // up to 20 characters, ASCII only
+  ref2: 'CUSTOMER01',        // optional, ASCII only
   amount: 1250.5,
 })
 ```
@@ -197,8 +197,8 @@ type PromptPayInput = {
 
 type BillPaymentInput = {
   billerId: string           // 13–15 digits
-  ref1: string               // up to 20 characters
-  ref2?: string
+  ref1: string               // up to 20 characters, ASCII only
+  ref2?: string              // up to 20 characters, ASCII only
   amount?: number | string
   merchantName?: string
   city?: string
@@ -306,7 +306,7 @@ npm test
 
 ## Caveats
 
-- `merchantName` / `city` must be ASCII — EMVCo defines tags 59/60 as `ans`, so Thai text is rejected rather than emitted as a QR that scanners misread.
+- `merchantName` / `city` / `ref1` / `ref2` must be ASCII — EMVCo defines these tags as `ans`, so Thai text is rejected rather than emitted as a QR that scanners misread.
 - Maximum amount is `9,999,999,999.99` baht (tag 54 is limited to 13 characters).
 - Data from `parse()` comes **from the QR**, not from a payment confirmation — verify with the bank or payment provider.
 - The library does not call bank APIs, store data, or require any key.

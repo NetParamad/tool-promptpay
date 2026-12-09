@@ -101,7 +101,46 @@ describe('generate', () => {
     expect(() => generate({ id: '0812345678', amount: '99999999999.99' })).toThrow(
       /ขีดจำกัด/,
     )
+    expect(() => generate({ id: '0812345678', amount: 1e21 })).toThrow(/ขีดจำกัด/)
+    expect(() => generate({ id: '0812345678', amount: '1' + '0'.repeat(21) })).toThrow(
+      /ขีดจำกัด/,
+    )
+    expect(() => generate({ id: '0812345678', amount: '1' + '0'.repeat(400) })).toThrow(
+      /ขีดจำกัด/,
+    )
     expect(parse(generate({ id: '0812345678', amount: 9999999999.99 })).valid).toBe(true)
+  })
+
+  it('ไม่แปลงยอดเงิน string ใหญ่เป็น exponential หรือ Infinity', () => {
+    expect(() => generate({ id: '0812345678', amount: '9'.repeat(22) })).toThrow(/ขีดจำกัด/)
+    expect(() => generate({ id: '0812345678', amount: '1,000,000,000,000.00' })).toThrow(
+      /ขีดจำกัด/,
+    )
+  })
+
+  it('ปฏิเสธ ref1/ref2 ที่ไม่ใช่ ASCII', () => {
+    expect(() =>
+      generate({ billerId: '1234567890123', ref1: 'ทดสอบ' }),
+    ).toThrow(/ASCII/)
+    expect(() =>
+      generate({ billerId: '1234567890123', ref1: 'INV001', ref2: 'อ้างอิง' }),
+    ).toThrow(/ASCII/)
+  })
+
+  it('ปฏิเสธ id/billerId ที่มีตัวอักษรปน', () => {
+    expect(() => generate({ id: 'abc0812345678xyz' })).toThrow(/PromptPay ID/)
+    expect(() =>
+      generate({ billerId: 'ABC1234567890123XYZ', ref1: 'INV001' }),
+    ).toThrow(/Biller ID/)
+  })
+
+  it('throw RangeError แม้ผู้ใช้ JS ส่ง type ผิด', () => {
+    expect(() => generate(null as never)).toThrow(RangeError)
+    expect(() => generate({ id: 812345678 as never })).toThrow(RangeError)
+    expect(() => generate({ id: '0812345678', amount: null as never })).toThrow(RangeError)
+    expect(() =>
+      generate({ id: '0812345678', merchantName: 123 as never }),
+    ).toThrow(RangeError)
   })
 
   it('ปฏิเสธ input ที่ไม่ถูกต้อง', () => {
@@ -188,6 +227,102 @@ describe('parse', () => {
     expect(parse(payload).valid).toBe(false)
     expect(parse(payload).errors.join()).toMatch(/tag 59/)
   })
+
+  it('ปฏิเสธ tag 54 ที่มียอดเกินขีดจำกัด', () => {
+    const payload = withCrc(
+      encodeTlv([
+        ['00', '01'],
+        ['01', '12'],
+        ['29', encodeTlv([['00', 'A000000677010111'], ['01', '0066812345678']])],
+        ['53', '764'],
+        ['54', '9999999999999'],
+        ['58', 'TH'],
+      ]),
+    )
+
+    const qr = parse(payload)
+    expect(qr.valid).toBe(false)
+    expect(qr.amount).toBeUndefined()
+    expect(qr.errors.join()).toMatch(/tag 54/)
+  })
+
+  it('ตรวจ tag 01 และ tag 58 ที่ขาดหรือผิด', () => {
+    const missingCountry = withCrc(
+      encodeTlv([
+        ['00', '01'],
+        ['01', '11'],
+        ['29', encodeTlv([['00', 'A000000677010111'], ['01', '0066812345678']])],
+        ['53', '764'],
+      ]),
+    )
+    expect(parse(missingCountry).errors.join()).toMatch(/tag 58/)
+
+    const badPoi = withCrc(
+      encodeTlv([
+        ['00', '01'],
+        ['01', '99'],
+        ['29', encodeTlv([['00', 'A000000677010111'], ['01', '0066812345678']])],
+        ['53', '764'],
+        ['58', 'TH'],
+      ]),
+    )
+    expect(parse(badPoi).errors.join()).toMatch(/tag 01/)
+  })
+
+  it('ตรวจความยาว tag 59/60 และ nested tag ซ้ำ', () => {
+    const longName = withCrc(
+      encodeTlv([
+        ['00', '01'],
+        ['01', '11'],
+        ['29', encodeTlv([['00', 'A000000677010111'], ['01', '0066812345678']])],
+        ['53', '764'],
+        ['58', 'TH'],
+        ['59', 'X'.repeat(40)],
+      ]),
+    )
+    expect(parse(longName).errors.join()).toMatch(/tag 59/)
+
+    const dupNested = withCrc(
+      encodeTlv([
+        ['00', '01'],
+        ['01', '11'],
+        [
+          '29',
+          encodeTlv([
+            ['00', 'A000000677010111'],
+            ['01', '0066812345678'],
+            ['01', '0066812345679'],
+          ]),
+        ],
+        ['53', '764'],
+        ['58', 'TH'],
+      ]),
+    )
+    expect(parse(dupNested).errors.join()).toMatch(/sub-tag 01 ซ้ำ/)
+  })
+
+  it('ตรวจ ref1/ref2 ที่ไม่ใช่ ASCII จาก payload ภายนอก', () => {
+    const payload = withCrc(
+      encodeTlv([
+        ['00', '01'],
+        ['01', '11'],
+        [
+          '30',
+          encodeTlv([
+            ['00', 'A000000677010112'],
+            ['01', '1234567890123'],
+            ['02', 'ทดสอบ'],
+          ]),
+        ],
+        ['53', '764'],
+        ['58', 'TH'],
+      ]),
+    )
+
+    const qr = parse(payload)
+    expect(qr.valid).toBe(false)
+    expect(qr.errors.join()).toMatch(/ref1/)
+  })
 })
 
 describe('validate', () => {
@@ -206,6 +341,22 @@ describe('validate', () => {
 describe('crc', () => {
   it('คำนวณ CRC-16/CCITT-FALSE ตรงตามมาตรฐาน', () => {
     expect(crc16('123456789')).toBe('29B1')
+  })
+
+  it('withCrc ไม่ตัดข้อมูลที่ลงท้ายด้วย 6304 + hex', () => {
+    const payload = generate({ id: '0812345678', city: 'BKK6304ABCD' })
+    const qr = parse(payload)
+
+    expect(qr.valid).toBe(true)
+    expect(qr.city).toBe('BKK6304ABCD')
+    expect(withCrc(payload)).toBe(payload)
+  })
+
+  it('withCrc แทนที่ CRC เดิมได้', () => {
+    const payload = generate({ id: '0812345678', amount: 300 })
+    const body = payload.slice(0, -8)
+
+    expect(withCrc(body)).toBe(payload)
   })
 })
 

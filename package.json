@@ -31,11 +31,23 @@
   "keywords": [
     "promptpay",
     "promptpay-qr",
+    "promptpay-qr-code",
+    "promptpay-payload",
+    "promptpay-generator",
     "thai-qr-payment",
-    "emvco",
+    "thai-qr",
+    "thai-qr-code",
+    "thai-payment",
     "qr-code",
+    "qr-payment",
+    "qr-payload",
+    "emvco",
+    "emvco-qr",
+    "emv-qr",
     "thailand",
-    "bill-payment"
+    "thb",
+    "bill-payment",
+    "bill-payment-qr"
   ],
   "license": "MIT",
   "engines": {

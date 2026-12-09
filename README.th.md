@@ -51,7 +51,7 @@ const payload = generate({ id: '0812345678', amount: 300 })
 - **ตรวจอย่างเดียว** — `validate()` คืน `{ valid, errors }` โดยไม่ต้องสร้าง object เต็ม
 - **helper CRC-16/CCITT-FALSE** — `crc16`, `verifyCrc` และ `withCrc` สำหรับ payload ที่ประกอบเอง
 - **ค่าเริ่มต้นที่ปลอดภัย** — input ผิด throw `RangeError` ส่วน `parse()` ไม่ throw เลย
-- **ตรวจตามมาตรฐาน** — โครงสร้าง top-level, tag ซ้ำ, CRC, สกุลเงิน, tag 29/30 ซ้ำกัน, รูปแบบบัญชีผู้รับ, ความยาว tag 54 และ merchant field ที่ต้องเป็น ASCII
+- **ตรวจตามมาตรฐาน** — โครงสร้าง top-level, tag ซ้ำ, CRC, สกุลเงิน, tag 01/58, tag 29/30 ซ้ำกัน, รูปแบบบัญชีผู้รับ, ความยาว tag 54 และ merchant/reference field ที่ต้องเป็น ASCII
 - **ล็อก output ด้วย golden test** — มีเทสต์ปัก payload ที่ generate ออกมา ถ้ารูปแบบเปลี่ยนโดยไม่ตั้งใจ CI จะ fail
 
 ## ติดตั้ง
@@ -175,8 +175,8 @@ import { generate } from 'tool-promptpay'
 
 const payload = generate({
   billerId: '1234567890123', // 13–15 หลัก
-  ref1: 'INV001',            // ไม่เกิน 20 ตัวอักษร
-  ref2: 'CUSTOMER01',        // ไม่บังคับ
+  ref1: 'INV001',            // ไม่เกิน 20 ตัวอักษร, ASCII เท่านั้น
+  ref2: 'CUSTOMER01',        // ไม่บังคับ, ASCII เท่านั้น
   amount: 1250.5,
 })
 ```
@@ -197,8 +197,8 @@ type PromptPayInput = {
 
 type BillPaymentInput = {
   billerId: string           // 13–15 หลัก
-  ref1: string               // ไม่เกิน 20 ตัวอักษร
-  ref2?: string
+  ref1: string               // ไม่เกิน 20 ตัวอักษร, ASCII เท่านั้น
+  ref2?: string              // ไม่เกิน 20 ตัวอักษร, ASCII เท่านั้น
   amount?: number | string
   merchantName?: string
   city?: string
@@ -306,7 +306,7 @@ npm test
 
 ## ข้อควรระวัง
 
-- `merchantName` / `city` ต้องเป็น ASCII — EMVCo กำหนด tag 59/60 เป็น `ans` ชื่อภาษาไทยจึงถูกปฏิเสธ ไม่ปล่อย QR ที่เครื่องอ่านตีความผิดออกไป
+- `merchantName` / `city` / `ref1` / `ref2` ต้องเป็น ASCII — EMVCo กำหนด tag เหล่านี้เป็น `ans` ข้อความภาษาไทยจึงถูกปฏิเสธ ไม่ปล่อย QR ที่เครื่องอ่านตีความผิดออกไป
 - จำนวนเงินสูงสุด `9,999,999,999.99` บาท (tag 54 ยาวได้ไม่เกิน 13 ตัวอักษร)
 - ค่าที่ได้จาก `parse()` เป็น **ข้อมูลจาก QR** ไม่ใช่หลักฐานการชำระเงิน — ต้องยืนยันกับธนาคารหรือผู้ให้บริการ
 - ไลบรารีนี้ไม่เรียก API ธนาคาร ไม่เก็บข้อมูล และไม่ต้องใช้ key ใด ๆ
