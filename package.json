@@ -1,6 +1,6 @@
 {
   "name": "tool-promptpay",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "PromptPay QR — zero-dependency payload library for Thai QR Payment",
   "type": "module",
   "main": "./dist/index.cjs",
