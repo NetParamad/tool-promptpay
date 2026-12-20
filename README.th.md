@@ -11,6 +11,10 @@
 </p>
 
 <p align="center">
+  ใช้ PHP อยู่? ดู <a href="https://github.com/NetParamad/tool-promptpay-php"><strong>tool-promptpay-php</strong></a>
+</p>
+
+<p align="center">
   <a href="#ภาพรวม">ภาพรวม</a> ·
   <a href="#ฟีเจอร์">ฟีเจอร์</a> ·
   <a href="#ติดตั้ง">ติดตั้ง</a> ·
@@ -28,7 +32,7 @@
 
 `tool-promptpay` สร้างและอ่าน PromptPay QR payload — string แบบ EMVCo TLV ที่อยู่เบื้องหลัง Thai QR Payment โดย**ไม่ได้วาดรูป QR** ให้นำ payload ไปต่อกับไลบรารี QR ตัวไหนก็ได้
 
-ตัวแพ็กเกจไม่มี dependency ตอน runtime เขียนด้วย TypeScript แบบ strict และส่งออกทั้ง ESM กับ CJS พร้อม type declaration แยกกัน ใช้ได้บน Node.js 18+, Bun, Deno และ browser ผ่าน bundler ใดก็ได้
+ตัวแพ็กเกจไม่มี dependency ตอน runtime เขียนด้วย TypeScript แบบ strict และส่งออกทั้ง ESM กับ CJS พร้อม type declaration แยกกัน ใช้ได้บน Node.js 18+, Bun, Deno และ browser ผ่าน bundler ใดก็ได้ สัญญา payload เดียวกันมีให้ใช้สำหรับ PHP ใน [tool-promptpay-php](https://github.com/NetParamad/tool-promptpay-php) และทั้งสองภาษาถูกตรวจด้วย [conformance vectors ชุดเดียวกัน](conformance/vectors.json)
 
 ```ts
 import { generate } from 'tool-promptpay'
@@ -278,6 +282,9 @@ src/
   crc.ts            helper CRC-16/CCITT-FALSE
 test/
   promptpay.test.ts round-trip, edge case, golden payload
+  conformance.test.ts shared language-neutral vectors
+conformance/
+  vectors.json      แหล่งข้อมูลกลางของสัญญา payload ที่ใช้ร่วมกับแพ็กเกจ PHP
 README.md           เอกสารภาษาอังกฤษ
 README.th.md        เอกสารภาษาไทย
 tsup.config.ts      build ESM/CJS

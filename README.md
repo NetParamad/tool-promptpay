@@ -11,6 +11,10 @@
 </p>
 
 <p align="center">
+  Using PHP? See <a href="https://github.com/NetParamad/tool-promptpay-php"><strong>tool-promptpay-php</strong></a>.
+</p>
+
+<p align="center">
   <a href="#overview">Overview</a> ·
   <a href="#features">Features</a> ·
   <a href="#install">Install</a> ·
@@ -28,7 +32,7 @@
 
 `tool-promptpay` builds and reads PromptPay QR payloads — the EMVCo TLV string behind a Thai QR Payment code. It does **not** render the QR image; pass the payload to any QR library.
 
-The package is zero-dependency at runtime, written in strict TypeScript, and ships both ESM and CJS with their own type declarations. It runs in Node.js 18+, Bun, Deno, and browsers via any bundler.
+The package is zero-dependency at runtime, written in strict TypeScript, and ships both ESM and CJS with their own type declarations. It runs in Node.js 18+, Bun, Deno, and browsers via any bundler. The same payload contract is also available for PHP in [tool-promptpay-php](https://github.com/NetParamad/tool-promptpay-php), and both implementations are verified against [shared conformance vectors](conformance/vectors.json).
 
 ```ts
 import { generate } from 'tool-promptpay'
@@ -278,6 +282,9 @@ src/
   crc.ts            CRC-16/CCITT-FALSE helpers
 test/
   promptpay.test.ts round-trips, edge cases, golden payload
+  conformance.test.ts language-neutral vectors shared with the PHP package
+conformance/
+  vectors.json      single source of truth for the shared payload contract
 README.md           English documentation
 README.th.md        Thai documentation
 tsup.config.ts      dual ESM/CJS build
